@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Аналітика електрообліку</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232a78d6' d='M13 2 4 14h6l-1 8 9-12h-6z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="static/css/dashboard.css?v={{ version }}">
+  <script>
+    // apply the saved theme before first paint
+    try { const t = localStorage.getItem("ead-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body data-default-dataset="{{ default_dataset }}" data-timezone="{{ timezone }}">
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+    <div>
+      <h1>Аналітика електрообліку</h1>
+      <p class="muted">Дешборд для ElectricalAnalysisAPI · v{{ version }}</p>
+    </div>
+  </div>
+  <div class="dataset-bar">
+    <label class="field">
+      <span>Набір даних</span>
+      <select id="dataset-select" aria-label="Набір даних"></select>
+    </label>
+    <button type="button" class="btn" id="btn-demo" title="Згенерувати синтетичний набір і імпортувати його в API">Демо-набір</button>
+    <label class="btn" title="Імпорт JSON або NDJSON через POST /v1/datasets">
+      Імпорт файлу<input type="file" id="file-input" accept=".json,.ndjson,application/json" hidden>
+    </label>
+    <button type="button" class="btn" id="btn-register" title="Додати dataset_id, імпортований іншим сервісом">Додати ID</button>
+    <button type="button" class="btn icon" id="btn-theme" aria-label="Перемкнути тему" title="Світла / темна тема">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Розділи">
+  <button role="tab" data-tab="consumption" aria-selected="true">Споживання</button>
+  <button role="tab" data-tab="quality">Якість і пріоритет</button>
+  <button role="tab" data-tab="customers">Споживачі</button>
+  <button role="tab" data-tab="equipment">Обладнання</button>
+  <button role="tab" data-tab="service">Вартість обслуговування</button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<main id="main">
+  <!-- ======================================================= consumption -->
+  <section class="tab-panel" data-panel="consumption">
+    <form class="filters" data-params="consumption">
+      <label class="field"><span>Лічильник</span><input name="meter_id" placeholder="усі" size="10"></label>
+      <label class="field"><span>Від (включно)</span><input name="start" type="date"></label>
+      <label class="field"><span>До (не включно)</span><input name="end" type="date"></label>
+      <label class="check"><input type="checkbox" name="exclude_suspect" checked> Виключити лічильники з підозрою на помилку масштабу</label>
+      <button class="btn primary" type="submit">Застосувати</button>
+    </form>
+    <div class="note" data-slot="consumption-note" hidden></div>
+    <div class="kpis" data-slot="consumption-kpi"></div>
+    <div class="grid">
+      <article class="card span-8" id="c-daily"><h2>Добове споживання</h2><p class="q">Як змінюється сумарна енергія день у день?</p></article>
+      <article class="card span-4" id="c-profile"><h2>Середній добовий профіль</h2><p class="q">Коли пікові години в будні та вихідні?</p></article>
+      <article class="card span-7" id="c-heatmap"><h2>Теплова карта «день × година»</h2><p class="q">Чи повторюється добовий ритм і де аномальні дні?</p></article>
+      <article class="card span-5" id="c-hist"><h2>Гістограма погодинних показів</h2><p class="q">Як розподілена енергія одного інтервалу?</p></article>
+      <article class="card span-7" id="c-box"><h2>Розкид показів за лічильниками</h2><p class="q">Які лічильники мають нетипові рівні чи викиди?</p></article>
+      <article class="card span-5" id="c-regression"><h2>Регресія добового споживання</h2><p class="q">Скільки додають електроопалення та двозонний тариф?</p></article>
+    </div>
+  </section>
+
+  <!-- ======================================================= quality -->
+  <section class="tab-panel" data-panel="quality" hidden>
+    <form class="filters" data-params="quality">
+      <label class="field"><span>Кінець вікна (UTC)</span><input name="window_end" placeholder="авто" size="20" title="Напр. 2026-01-19T00:00:00Z"></label>
+      <label class="field"><span>Тиша, год</span><input name="silence_hours" type="number" min="0" step="1" value="48"></label>
+      <label class="field"><span>Поріг унікальності</span><input name="frozen_ratio" type="number" min="0" max="1" step="0.05" value="0.65"></label>
+      <label class="field"><span>Поріг масштабу</span><input name="unit_ratio" type="number" min="0" step="10" value="100"></label>
+      <button class="btn primary" type="submit">Застосувати</button>
+    </form>
+    <div class="kpis" data-slot="quality-kpi"></div>
+    <div class="grid">
+      <article class="card span-12" id="q-completeness"><h2>Повнота даних «лічильник × день»</h2><p class="q">Скільки годин із 24 надійшло від кожного лічильника щодня?</p></article>
+      <article class="card span-6" id="q-silence"><h2>Години від останнього показу</h2><p class="q">Які лічильники замовкли довше за поріг?</p></article>
+      <article class="card span-6" id="q-frozen"><h2>Частка унікальних значень</h2><p class="q">Які лічильники «завмерли» й повторюють одне значення?</p></article>
+      <article class="card span-7" id="q-priority-map"><h2>Поверхня пріоритету Мамдані</h2><p class="q">Як затримка й повторюваність разом формують бал перевірки?</p></article>
+      <article class="card span-5" id="q-priority-rank"><h2>Черга ручної перевірки</h2><p class="q">Кого перевіряти першим?</p></article>
+      <article class="card span-12" id="q-unit"><h2>Перевірка масштабу (Wh / kWh)</h2><p class="q">Чиї медіанні покази в сотні разів більші за свою групу споживачів?</p></article>
+    </div>
+  </section>
+
+  <!-- ======================================================= customers -->
+  <section class="tab-panel" data-panel="customers" hidden>
+    <form class="filters" data-params="customers">
+      <label class="field"><span>Кількість сегментів k</span>
+        <select name="k"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label class="field"><span>Мін. достовірність</span><input name="min_confidence" type="number" min="0" max="1" step="0.05" value="0.3"></label>
+      <button class="btn primary" type="submit">Застосувати</button>
+    </form>
+    <div class="kpis" data-slot="customers-kpi"></div>
+    <h3 class="section">Сегментація (PCA, k-середніх, Вард)</h3>
+    <div class="grid">
+      <article class="card span-4" id="s-scree"><h2>Пояснена дисперсія PCA</h2><p class="q">Скільки компонент варто залишити (критерій Кайзера)?</p></article>
+      <article class="card span-4" id="s-loadings"><h2>Навантаження PC1 і PC2</h2><p class="q">Які ознаки формують головні компоненти і з яким знаком?</p></article>
+      <article class="card span-4" id="s-kdiag"><h2>Вибір k: лікоть і силует</h2><p class="q">Чи обґрунтована обрана кількість сегментів?</p></article>
+      <article class="card span-7" id="s-profiles"><h2>Профілі сегментів відносно бази</h2><p class="q">Чим кожен сегмент відрізняється від середнього споживача?</p></article>
+      <article class="card span-5" id="s-sizes"><h2>Розмір сегментів і частка переходу</h2><p class="q">Які сегменти найбільші і де відтік вищий?</p></article>
+      <article class="card span-5" id="s-contingency"><h2>k-середніх проти Варда</h2><p class="q">Чи узгоджуються два методи кластеризації?</p></article>
+      <article class="card span-7" id="s-ward"><h2>Розриви висот дерева Варда</h2><p class="q">На якому k дендрограму природно розрізати?</p></article>
+    </div>
+    <h3 class="section">Карти Кохонена</h3>
+    <div class="grid">
+      <article class="card span-6" id="s-som-0"><h2>SOM σ = 1.5</h2><p class="q">U-матриця: клітинки, що зливаються з тлом, — щільні групи; контрастні — межі між групами.</p></article>
+      <article class="card span-6" id="s-som-1"><h2>SOM σ = 0.5</h2><p class="q">Менший радіус сусідства — детальніша, але менш гладка карта.</p></article>
+    </div>
+    <h3 class="section">Відтік і статистичні пастки</h3>
+    <div class="grid">
+      <article class="card span-7" id="r-rules"><h2>Асоціативні правила переходу</h2><p class="q">Які комбінації подій передують відтоку?</p></article>
+      <article class="card span-5" id="r-lift"><h2>Найсильніші правила за ліфтом</h2><p class="q">У скільки разів ризик вищий за базовий?</p></article>
+      <article class="card span-4" id="t-1"><h2>T‑1 · Парадокс Сімпсона</h2><p class="q">Кореляція напруги й втрат: загальна проти районної.</p></article>
+      <article class="card span-4" id="t-2"><h2>T‑2 · Сезонність IND_1985</h2><p class="q">Чи завищують старі лічильники сезонність?</p></article>
+      <article class="card span-4" id="t-3"><h2>T‑3 · Ціна і відтік</h2><p class="q">Чи змінює знак кореляція у великих і малих платників?</p></article>
+    </div>
+  </section>
+
+  <!-- ======================================================= equipment -->
+  <section class="tab-panel" data-panel="equipment" hidden>
+    <div class="kpis" data-slot="equipment-kpi"></div>
+    <h3 class="section">Аудит даних M‑1 · M‑2 · M‑3</h3>
+    <div class="grid">
+      <article class="card span-6" id="m-1"><h2>M‑1 · Витік цільової змінної</h2><p class="q">Яка ознака «знає» відповідь (ROC AUC &gt; 0.9)?</p></article>
+      <article class="card span-3" id="m-2"><h2>M‑2 · Покриття history</h2><p class="q">Чи вся когорта потрапила до навчання?</p></article>
+      <article class="card span-3" id="m-3"><h2>M‑3 · Зсув навантаження</h2><p class="q">Чи відрізняється load_mean у прогнозі?</p></article>
+    </div>
+    <h3 class="section">Моделі відмов</h3>
+    <div class="grid">
+      <article class="card span-7" id="e-models"><h2>Навчання проти валідації</h2><p class="q">Яка модель узагальнює найкраще і яка перенавчається?</p></article>
+      <article class="card span-5" id="e-alpha"><h2>Регуляризація перцептрона</h2><p class="q">Як alpha змінює розрив між навчанням і валідацією?</p></article>
+    </div>
+  </section>
+
+  <!-- ======================================================= service -->
+  <section class="tab-panel" data-panel="service" hidden>
+    <form class="filters" data-params="service">
+      <label class="field"><span>Кількість правил Сугено</span>
+        <select name="rules"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <button class="btn primary" type="submit">Застосувати</button>
+    </form>
+    <div class="kpis" data-slot="service-kpi"></div>
+    <div class="grid">
+      <article class="card span-6" id="v-rmse"><h2>RMSE: база, початкова й налаштована модель</h2><p class="q">Наскільки нейро-нечітка модель краща за прогноз середнім?</p></article>
+      <article class="card span-6" id="v-rules"><h2>Похибка від кількості правил</h2><p class="q">Скільки правил достатньо, щоб не перенавчитися?</p></article>
+      <article class="card span-5" id="v-radius"><h2>Субтрактивна кластеризація</h2><p class="q">Скільки правил пропонує радіус впливу?</p></article>
+      <article class="card span-7" id="v-pred"><h2>Прогноз вартості для нових випадків</h2><p class="q">Які випадки без вартості найдорожчі?</p></article>
+    </div>
+  </section>
+</main>
+
+<footer class="foot muted">
+  Дані: ElectricalAnalysisAPI · Часова зона агрегацій: <span data-tz></span> ·
+  <a href="docs">OpenAPI мікросервісу</a> · <a href="metrics">Метрики</a>
+</footer>
+
+<script src="static/vendor/plotly.min.js?v=4.1.1"></script>
+<script src="static/js/dashboard.js?v={{ version }}"></script>
+</body>
+</html>

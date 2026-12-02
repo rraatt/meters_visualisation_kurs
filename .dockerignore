@@ -1,0 +1,8 @@
+.venv
+data
+external
+tests
+docs
+.claude
+**/__pycache__
+*.pyc

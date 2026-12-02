@@ -1,0 +1,36 @@
+# Two services of the processing pipeline: the analysis API and its dashboard.
+#   git clone https://github.com/EmitRemus/ElectricalAnalysisAPI external/ElectricalAnalysisAPI
+#   docker compose up --build
+# Dashboard: http://localhost:8050/   API (internal network only unless the port is published): http://localhost:5000/docs
+services:
+  electrical-api:
+    build:
+      context: ./external/ElectricalAnalysisAPI
+      dockerfile: ../../deploy/electrical-api.Dockerfile
+    volumes:
+      - api-data:/data
+    ports:
+      - "${API_PORT:-5000}:5000"
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    environment:
+      ELECTRICAL_API_URL: http://electrical-api:5000
+      DASHBOARD_TIMEZONE: Europe/Kyiv
+      DASHBOARD_API_CONCURRENCY: "6"
+      # allow the parent portal to embed panels in an <iframe>; space-separated CSP sources
+      DASHBOARD_FRAME_ANCESTORS: "'self'"
+      # DASHBOARD_ROOT_PATH: /dashboard      # when published behind a gateway under a prefix
+      # DASHBOARD_DEFAULT_DATASET: <uuid>
+    volumes:
+      - dashboard-data:/var/lib/dashboard
+    ports:
+      - "${DASHBOARD_PORT:-8050}:8050"
+    depends_on:
+      - electrical-api
+    restart: unless-stopped
+
+volumes:
+  api-data:
+  dashboard-data:

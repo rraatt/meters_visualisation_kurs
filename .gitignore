@@ -1,0 +1,8 @@
+.venv/
+data/
+external/
+__pycache__/
+*.pyc
+.pytest_cache/
+# machine-specific launch config of the desktop app (absolute local paths)
+.claude/
